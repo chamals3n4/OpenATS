@@ -23,7 +23,7 @@
     "@hugeicons/react": "1.1.10",
     "@mdx-js/react": "^3.0.0",
     "clsx": "^2.0.0",
-    "docusaurus-plugin-copy-page-button": "^0.8.6",
+    "docusaurus-plugin-copy-page-button": "^0.8.7",
     "prism-react-renderer": "^2.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -33,7 +33,7 @@
     "@docusaurus/tsconfig": "3.10.2",
     "@docusaurus/types": "3.10.2",
     "@tailwindcss/postcss": "4.3.5",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "tailwindcss": "4.3.5",
     "typescript": "~6.0.2"
   },

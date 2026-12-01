@@ -56,6 +56,7 @@ describe("candidate notes routes", () => {
     expect((await request(app).post(base).set("Authorization", outsiderAuth).send({ body: "Private" })).status).toBe(403);
     expect((await request(app).post(base).set("Authorization", memberAuth).send({ body: " " })).status).toBe(400);
 
+    expect((await request(app).post(base).set("Authorization", memberAuth).send({ body: "bad\0text" })).status).toBe(400);
     const created = await request(app).post(base).set("Authorization", memberAuth).send({ body: "**First note**" });
     expect(created.status).toBe(201);
     const noteId = created.body.data.id;
@@ -63,6 +64,14 @@ describe("candidate notes routes", () => {
     expect(list.body.data).toEqual([expect.objectContaining({ id: noteId, authorId: memberId, body: "**First note**", stageName: "Screening" })]);
     expect(list.body.data[0].authorName).toBeTruthy();
     expect(list.body.data[0].createdAt).toBeTruthy();
+
+    const markdown = "    preserved code\n";
+    expect((await request(app).patch(`${base}/${noteId}`).set("Authorization", memberAuth).send({ body: markdown })).status).toBe(200);
+    expect((await request(app).get(base).set("Authorization", memberAuth)).body.data[0].body).toBe(markdown);
+    expect((await request(app).patch(`/api/candidates/${otherCandidateId}/notes/${noteId}`).set("Authorization", memberAuth).send({ body: "Intrusion" })).status).toBe(404);
+    expect((await request(app).get(base).set("Authorization", memberAuth)).body.data[0].body).toBe(markdown);
+    expect((await request(app).patch(`${base}/2147483648`).set("Authorization", memberAuth).send({ body: "Invalid" })).status).toBe(400);
+    expect((await request(app).delete(`${base}/2147483648`).set("Authorization", memberAuth)).status).toBe(400);
 
     await db.update(jobPipelineStages).set({ name: "Renamed" }).where(eq(jobPipelineStages.id, stageId));
     expect((await request(app).patch(`${base}/${noteId}`).set("Authorization", memberAuth).send({ body: "Updated" })).status).toBe(200);

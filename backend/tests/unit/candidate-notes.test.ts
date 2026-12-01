@@ -25,6 +25,12 @@ describe("candidate notes", () => {
     await createNote(request({ body: "x".repeat(20001) }), asResponse(res));
     expect(mocks.values).not.toHaveBeenCalled();
   });
+  it("returns 404 when a candidate disappears before note creation", async () => {
+    mocks.values.mockReturnValue({ returning: async () => { throw new Error("insert failed", { cause: { code: "23503", constraint: "candidate_notes_candidate_id_candidates_id_fk" } }); } });
+    const res = response();
+    await createNote(request({ body: "A note" }), asResponse(res));
+    expect(res.status).toHaveBeenCalledWith(404);
+  });
   it("uses the authenticated user as author", async () => {
     const res = response();
     await createNote(request({ body: "**Hello**" }), asResponse(res));

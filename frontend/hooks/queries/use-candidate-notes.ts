@@ -12,19 +12,19 @@ export interface CandidateNote {
   updatedAt: string;
 }
 export function useCandidateNotes(candidateId: number) {
-  return useQuery({ queryKey: ["candidates", candidateId, "notes"], queryFn: () => clientFetch<{ data: CandidateNote[] }>(`/candidates/${candidateId}/notes`) });
+  return useQuery({ queryKey: ["candidate-notes", candidateId], queryFn: () => clientFetch<{ data: CandidateNote[] }>(`/candidates/${candidateId}/notes`) });
 }
 export function useSaveCandidateNote(candidateId: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, body }: { id?: number; body: string }) => clientFetch<{ data: { id: number } }>(`/candidates/${candidateId}/notes${id ? `/${id}` : ""}`, { method: id ? "PATCH" : "POST", body: JSON.stringify({ body }) }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["candidates", candidateId, "notes"] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["candidate-notes", candidateId] }),
   });
 }
 export function useDeleteCandidateNote(candidateId: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => clientFetch(`/candidates/${candidateId}/notes/${id}`, { method: "DELETE" }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["candidates", candidateId, "notes"] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["candidate-notes", candidateId] }),
   });
 }

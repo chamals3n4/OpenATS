@@ -90,6 +90,9 @@ export function JobsTable({
                 Job Name
               </TableHead>
               <TableHead className="h-11 px-6 font-semibold text-slate-900 dark:text-neutral-100 text-[15px]">
+                Status
+              </TableHead>
+              <TableHead className="h-11 px-6 font-semibold text-slate-900 dark:text-neutral-100 text-[15px]">
                 Job Type
               </TableHead>
               <TableHead className="h-11 px-6 font-semibold text-slate-900 dark:text-neutral-100 text-[15px]">
@@ -106,13 +109,13 @@ export function JobsTable({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="p-0">
+                <TableCell colSpan={7} className="p-0">
                   <ListSectionSpinner />
                 </TableCell>
               </TableRow>
             ) : jobs.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="h-32 text-center text-slate-400 text-sm">
+                <TableCell colSpan={7} className="h-32 text-center text-slate-400 text-sm">
                   No jobs found.
                 </TableCell>
               </TableRow>

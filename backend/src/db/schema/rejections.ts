@@ -36,6 +36,9 @@ export const candidateRejections = pgTable("candidate_rejections", {
     .notNull()
     .default("not_sent"),
   sentAt: timestamp("sent_at"),
+  scheduledAt: timestamp("scheduled_at"),
+  scheduledSubject: text("scheduled_subject"),
+  scheduledHtml: text("scheduled_html"),
   rejectedAt: timestamp("rejected_at").notNull().defaultNow(),
 });
 

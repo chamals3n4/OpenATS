@@ -184,8 +184,9 @@ export type CandidateRejection = {
   reason: string | null;
   internalNote: string | null;
   templateId: number | null;
-  emailStatus: "not_sent" | "draft" | "sent";
+  emailStatus: "not_sent" | "draft" | "sent" | "scheduled" | "sending";
   sentAt: string | null;
+  scheduledAt?: string | null;
   rejectedAt: string;
 };
 

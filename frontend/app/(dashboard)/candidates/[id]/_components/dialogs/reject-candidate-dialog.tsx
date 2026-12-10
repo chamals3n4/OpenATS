@@ -48,6 +48,7 @@ const selectTriggerCls =
   "h-10! w-full rounded-md border border-slate-300 bg-gray-100 px-3! py-0! text-sm text-slate-900 shadow-none dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100";
 
 const REASON_ITEMS = REJECTION_REASONS.map((r) => ({ value: r, label: r }));
+const DELAY_ITEMS = [{ value: "0", label: "Immediately" }, { value: "60", label: "After 1 hour" }, { value: "1440", label: "After 1 day" }, { value: "2880", label: "After 2 days" }, { value: "4320", label: "After 3 days" }, { value: "10080", label: "After 1 week" }];
 
 function RejectForm({
   candidate,
@@ -61,6 +62,7 @@ function RejectForm({
   const [note, setNote] = useState("");
   const [sendEmail, setSendEmail] = useState(false);
   const [templateId, setTemplateId] = useState("");
+  const [delay, setDelay] = useState("4320");
   const [showErrors, setShowErrors] = useState(false);
   const [preview, setPreview] = useState<{ subject: string; html: string } | null>(null);
   const [isPreviewing, setIsPreviewing] = useState(false);
@@ -109,6 +111,7 @@ function RejectForm({
           internalNote: note.trim() || undefined,
           templateId: sendEmail ? Number(templateId) : undefined,
           emailStatus: sendEmail ? "sent" : "not_sent",
+          delayMinutes: sendEmail ? Number(delay) : undefined,
         },
       },
       {
@@ -117,7 +120,7 @@ function RejectForm({
             toast.warning(`${fullName} was rejected, but the email could not be sent.`);
           } else {
             toast.success(
-              sendEmail ? `${fullName} rejected and emailed` : `${fullName} rejected`,
+              sendEmail ? Number(delay) ? `${fullName} rejected; email scheduled` : `${fullName} rejected and emailed` : `${fullName} rejected`,
             );
           }
           onClose();
@@ -195,7 +198,7 @@ function RejectForm({
               </label>
               <p className="mt-0.5 text-sm text-slate-500 dark:text-neutral-400">
                 {hasTemplates
-                  ? "Sent as soon as you confirm. It can't be unsent."
+                  ? "Choose when to send the email. Restoring the candidate cancels it if sending has not started."
                   : "Add an email template under Templates to send one."}
               </p>
             </div>
@@ -210,6 +213,12 @@ function RejectForm({
 
           {sendEmail && (
             <div className="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-neutral-800">
+              <FormField label="Send email" htmlFor="reject-delay">
+                <Select items={DELAY_ITEMS} value={delay} onValueChange={(v) => setDelay(v ?? "4320")}>
+                  <SelectTrigger id="reject-delay" className={selectTriggerCls}><SelectValue /></SelectTrigger>
+                  <SelectContent>{DELAY_ITEMS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </FormField>
               <div className="flex items-end gap-2">
                 <FormField
                   label="Email template"
@@ -288,7 +297,7 @@ function RejectForm({
           {rejectMutation.isPending
             ? "Rejecting"
             : sendEmail
-              ? "Reject and send email"
+              ? Number(delay) ? "Reject and schedule email" : "Reject and send email"
               : "Reject candidate"}
         </Button>
       </div>

@@ -74,6 +74,9 @@ export function RejectionCard({
         <p className={`flex items-center gap-2 text-sm ${EMAIL_TONE[email.tone]}`}>
           <HugeiconsIcon icon={Mail01Icon} className="size-4 shrink-0" strokeWidth={1.75} />
           {email.label}
+          {rejection.emailStatus === "scheduled" && rejection.scheduledAt && (
+            <span>for {formatDateTime(rejection.scheduledAt)}</span>
+          )}
           {email.tone === "sent" && rejection.sentAt && (
             <span className="text-slate-500 dark:text-neutral-400">
               on {formatDateTime(rejection.sentAt)}

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, lte } from "drizzle-orm";
 import { db } from "../../db";
 import {
   candidateRejections,
@@ -47,6 +47,7 @@ export interface RejectInput {
   internalNote?: string | null;
   templateId?: number | null;
   emailStatus: "not_sent" | "draft" | "sent";
+  delayMinutes?: number;
 }
 
 export const rejectionService = {
@@ -58,6 +59,7 @@ export const rejectionService = {
   async reject(input: RejectInput, rejectedBy: number | null = null) {
     const wantsEmail = !!input.templateId && input.emailStatus === "sent";
     const prepared = wantsEmail ? await prepareRejectionEmail(input.candidateId, input.templateId!) : null;
+    const scheduledAt = prepared && input.delayMinutes ? new Date(Date.now() + input.delayMinutes * 60000) : null;
 
     const { rejection, email: recipient } = await db.transaction(async (tx) => {
       const [candidate] = await tx
@@ -91,8 +93,11 @@ export const rejectionService = {
           reason: input.reason,
           internalNote: input.internalNote ?? null,
           templateId: input.templateId ?? null,
-          emailStatus: input.emailStatus,
-          sentAt: input.emailStatus === "sent" ? new Date() : null,
+          emailStatus: scheduledAt ? "scheduled" : input.emailStatus,
+          sentAt: input.emailStatus === "sent" && !scheduledAt ? new Date() : null,
+          scheduledAt,
+          scheduledSubject: scheduledAt ? prepared!.subject : null,
+          scheduledHtml: scheduledAt ? prepared!.html : null,
         })
         .returning();
 
@@ -101,7 +106,7 @@ export const rejectionService = {
       return { rejection, email: candidate.email };
     });
 
-    if (!prepared) return { ...rejection, emailFailed: false, renderedSubject: null, renderedHtml: null };
+    if (!prepared || scheduledAt) return { ...rejection, emailFailed: false, renderedSubject: null, renderedHtml: null };
 
     const result = await sendCandidateEmail({
       candidateId: input.candidateId,
@@ -142,6 +147,9 @@ export const rejectionService = {
       if (candidate.status !== "rejected") {
         throw new Error("Candidate is not rejected");
       }
+
+      await tx.update(candidateRejections).set({ emailStatus: "not_sent", scheduledAt: null, scheduledSubject: null, scheduledHtml: null })
+        .where(and(eq(candidateRejections.candidateId, candidateId), eq(candidateRejections.emailStatus, "scheduled")));
 
       const [latestRejection] = await tx
         .select()
@@ -200,6 +208,21 @@ export const rejectionService = {
 
       return { candidate: updated, restoredStageId: restoreStageId };
     });
+  },
+
+  async sendScheduled() {
+    const due = await db.select({ id: candidateRejections.id }).from(candidateRejections)
+      .where(and(eq(candidateRejections.emailStatus, "scheduled"), lte(candidateRejections.scheduledAt, new Date()))).limit(100);
+    for (const { id } of due) {
+      // Claim once across API instances. Never retry an uncertain SMTP outcome automatically.
+      const [claimed] = await db.update(candidateRejections).set({ emailStatus: "sending" })
+        .where(and(eq(candidateRejections.id, id), eq(candidateRejections.emailStatus, "scheduled"))) .returning();
+      if (!claimed || !claimed.scheduledSubject || !claimed.scheduledHtml) continue;
+      const [candidate] = await db.select({ email: candidates.email }).from(candidates).where(eq(candidates.id, claimed.candidateId));
+      if (!candidate) continue;
+      const result = await sendCandidateEmail({ candidateId: claimed.candidateId, to: candidate.email, kind: "rejection", sentBy: claimed.rejectedBy, templateId: claimed.templateId, subject: claimed.scheduledSubject, html: claimed.scheduledHtml });
+      await db.update(candidateRejections).set({ emailStatus: result.sent ? "sent" : "not_sent", sentAt: result.sent ? new Date() : null, scheduledSubject: null, scheduledHtml: null }).where(eq(candidateRejections.id, id));
+    }
   },
 
   async getByCandidate(candidateId: number) {

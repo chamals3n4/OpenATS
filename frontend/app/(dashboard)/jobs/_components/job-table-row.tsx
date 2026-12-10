@@ -15,7 +15,7 @@ import type {
   CustomQuestion,
   JobAssessment,
 } from "@/types";
-import { EMPLOYMENT_TYPE_LABELS } from "@/lib/job-labels";
+import { EMPLOYMENT_TYPE_LABELS, STATUS_LABELS } from "@/lib/job-labels";
 import { formatDate } from "@/lib/format";
 import { useIsManager } from "@/hooks/use-role";
 
@@ -97,6 +97,9 @@ export function JobTableRow({
         <span className="text-slate-900 dark:text-neutral-100 font-medium">
           {job.title}
         </span>
+      </TableCell>
+      <TableCell className="h-12 px-6 py-0 text-slate-800 dark:text-neutral-200 font-normal">
+        {STATUS_LABELS[job.status]}
       </TableCell>
       <TableCell className="h-12 px-6 py-0 text-slate-800 dark:text-neutral-200 font-normal">
         {EMPLOYMENT_TYPE_LABELS[job.employmentType]}

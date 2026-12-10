@@ -60,5 +60,7 @@ export function describeRejectionEmail(
   if (rejection.emailStatus === "draft") {
     return { tone: "draft", label: "Saved as a draft, not sent" };
   }
+  if (rejection.emailStatus === "scheduled") return { tone: "draft", label: "Email scheduled" };
+  if (rejection.emailStatus === "sending") return { tone: "draft", label: "Email sending or delivery unconfirmed" };
   return { tone: "none", label: "No email was sent" };
 }

@@ -20,10 +20,13 @@ const rejectSchema = z
     internalNote: z.string().max(2000).optional().nullable(),
     templateId: z.number().int().positive().optional().nullable(),
     emailStatus: z.enum(["not_sent", "draft", "sent"]).default("not_sent"),
+    delayMinutes: z.number().int().min(0).max(10080).optional(),
   })
   .refine((value) => value.emailStatus !== "sent" || !!value.templateId, {
     path: ["templateId"],
     message: "Template is required when sending email",
+  }).refine((value) => !value.delayMinutes || value.emailStatus === "sent", {
+    path: ["delayMinutes"], message: "A delay requires an email to be sent",
   });
 
 const bulkRejectSchema = z.object({
@@ -111,6 +114,7 @@ router.post("/candidates/:id/reject", requireManager, requireCandidateView("id")
         internalNote: parsed.data.internalNote ?? null,
         templateId: parsed.data.templateId ?? null,
         emailStatus: parsed.data.emailStatus,
+        delayMinutes: parsed.data.delayMinutes,
       },
       req.user.id,
     );

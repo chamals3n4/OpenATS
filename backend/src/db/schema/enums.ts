@@ -57,6 +57,8 @@ export const rejectionEmailStatus = pgEnum("rejection_email_status", [
   "not_sent",
   "draft",
   "sent",
+  "scheduled",
+  "sending",
 ]);
 
 export const interviewOutcome = pgEnum("interview_outcome", [

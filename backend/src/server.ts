@@ -12,6 +12,7 @@ import { assignmentService } from "./modules/assignment/assignment.service";
 import { resumeUploadService } from "./modules/upload/resume-upload.service";
 import { offerService } from "./modules/offer/offer.service";
 import { interviewService } from "./modules/interview/interview.service";
+import { rejectionService } from "./modules/rejection/rejection.service";
 import { startAllWorkers } from "./queues/start-workers";
 import { mailService } from "./shared/services/mail.service";
 import { closeDb } from "./db";
@@ -21,6 +22,10 @@ import { getErrorMessage } from "./utils/error.utils";
 const PORT = env.PORT;
 
 const server = http.createServer(app);
+
+const sendScheduledRejections = () => void rejectionService.sendScheduled().catch((error) => logger.error(`Scheduled rejection check failed: ${getErrorMessage(error)}`));
+sendScheduledRejections();
+setInterval(sendScheduledRejections, 60_000).unref();
 
 socketService.initialize(server);
 

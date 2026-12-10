@@ -31,6 +31,8 @@ import { company, departments } from "../../src/db/schema/company";
 import { jobs } from "../../src/db/schema/jobs";
 import { jobPipelineStages, jobHiringTeam } from "../../src/db/schema/pipeline";
 import { candidates } from "../../src/db/schema/candidates";
+import { candidateRejections } from "../../src/db/schema/rejections";
+import { rejectionService } from "../../src/modules/rejection/rejection.service";
 import { candidateInterviews } from "../../src/db/schema/interviews";
 import { offers } from "../../src/db/schema/offers";
 import { templates } from "../../src/db/schema/templates";
@@ -349,6 +351,34 @@ describe("core hiring flow", () => {
         .send({ reason: "Not a fit", templateId: id, emailStatus: "sent" });
     const status = async () =>
       (await db.select().from(candidates).where(eq(candidates.id, candidateId)))[0]!.status;
+
+    it("schedules a snapshot and sends it only once after it is due", async () => {
+      const [template] = await db.insert(templates).values({ name: `Delayed ${SUFFIX}`, type: "email", subject: "Application update", bodyJson: "<p>Thank you.</p>", createdBy: managerId }).returning();
+      sendEmail.mockClear();
+      const res = await request(app).post(`/api/candidates/${candidateId}/reject`).set("Authorization", auth)
+        .send({ reason: "Not a fit", templateId: template!.id, emailStatus: "sent", delayMinutes: 60 });
+      expect(res.status).toBe(201);
+      expect(res.body.data.emailStatus).toBe("scheduled");
+      await rejectionService.sendScheduled();
+      expect(sendEmail).not.toHaveBeenCalled();
+      await db.update(candidateRejections).set({ scheduledAt: new Date(Date.now() - 1000) }).where(eq(candidateRejections.id, res.body.data.id));
+      await Promise.all([rejectionService.sendScheduled(), rejectionService.sendScheduled()]);
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+      const [saved] = await db.select().from(candidateRejections).where(eq(candidateRejections.id, res.body.data.id));
+      expect(saved!.emailStatus).toBe("sent");
+      await request(app).post(`/api/candidates/${candidateId}/unreject`).set("Authorization", auth);
+    });
+
+    it("cancels a scheduled email when the candidate is restored", async () => {
+      const [template] = await db.insert(templates).values({ name: `Cancel ${SUFFIX}`, type: "email", subject: "Update", bodyJson: "<p>Thank you.</p>", createdBy: managerId }).returning();
+      const res = await request(app).post(`/api/candidates/${candidateId}/reject`).set("Authorization", auth)
+        .send({ reason: "Not a fit", templateId: template!.id, emailStatus: "sent", delayMinutes: 60 });
+      expect(res.status).toBe(201);
+      expect((await request(app).post(`/api/candidates/${candidateId}/unreject`).set("Authorization", auth)).status).toBe(200);
+      const [saved] = await db.select().from(candidateRejections).where(eq(candidateRejections.id, res.body.data.id));
+      expect(saved!.emailStatus).toBe("not_sent");
+      expect(saved!.scheduledAt).toBeNull();
+    });
 
     it("refuses a template that uses offer details, and rejects nobody", async () => {
       const [offerOnly] = await db

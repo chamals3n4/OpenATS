@@ -174,7 +174,7 @@ describe("RejectCandidateDialog", () => {
     clientFetch.mockResolvedValue({ data: { subject: "Your application", html: "<p>Sorry</p>" } });
     open();
     fireEvent.click(screen.getByRole("switch"));
-    expect(screen.getByRole("button", { name: "Reject and send email" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reject and schedule email" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     await waitFor(() => expect(screen.getByText("Your application")).toBeTruthy());
     expect(screen.getByTitle("Rejection email preview").getAttribute("sandbox")).toBe("");

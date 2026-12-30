@@ -18,7 +18,7 @@ import { bearer, initTestKeys } from "../helpers/jwt";
 
 const suffix = `notes-${Date.now()}`;
 let companyId: number, jobId: number, candidateId: number, otherCandidateId: number, stageId: number;
-let memberAuth: string, outsiderAuth: string, memberId: number, outsiderId: number;
+let memberAuth: string, outsiderAuth: string, memberId: number, outsiderId: number, teammateAuth: string, teammateId: number, adminAuth: string, adminId: number;
 
 beforeAll(async () => {
   await initTestKeys();
@@ -27,11 +27,14 @@ beforeAll(async () => {
   const [department] = await db.insert(departments).values({ companyId, name: suffix }).returning();
   const member = await bearer({ email: `member-${suffix}@example.test`, role: "interviewer" });
   const outsider = await bearer({ email: `outside-${suffix}@example.test`, role: "interviewer" });
+  const teammate = await bearer({ email: `teammate-${suffix}@example.test`, role: "interviewer" });
+  const admin = await bearer({ email: `admin-${suffix}@example.test`, role: "super_admin" });
+  teammateAuth = teammate.authorization; teammateId = teammate.user.id; adminAuth = admin.authorization; adminId = admin.user.id;
   memberAuth = member.authorization; memberId = member.user.id;
   outsiderAuth = outsider.authorization; outsiderId = outsider.user.id;
   const [job] = await db.insert(jobs).values({ title: "Notes test", slug: suffix, departmentId: department!.id, employmentType: "full_time", createdBy: memberId }).returning();
   jobId = job!.id;
-  await db.insert(jobHiringTeam).values({ jobId, userId: memberId });
+  await db.insert(jobHiringTeam).values([{ jobId, userId: memberId }, { jobId, userId: teammateId }]);
   const [stage] = await db.insert(jobPipelineStages).values({ jobId, name: "Screening", position: 0 }).returning();
   stageId = stage!.id;
   const rows = await db.insert(candidates).values([
@@ -45,7 +48,7 @@ afterAll(async () => {
   await db.delete(candidates).where(inArray(candidates.id, [candidateId, otherCandidateId]));
   await db.delete(jobs).where(eq(jobs.id, jobId));
   await db.delete(company).where(eq(company.id, companyId));
-  await db.delete(users).where(inArray(users.id, [memberId, outsiderId]));
+  await db.delete(users).where(inArray(users.id, [memberId, outsiderId, teammateId, adminId]));
 });
 
 describe("candidate notes routes", () => {
@@ -65,6 +68,11 @@ describe("candidate notes routes", () => {
     expect(list.body.data[0].authorName).toBeTruthy();
     expect(list.body.data[0].createdAt).toBeTruthy();
 
+    expect((await request(app).patch(`${base}/${noteId}`).set("Authorization", teammateAuth).send({ body: "Intrusion" })).status).toBe(404);
+    expect((await request(app).delete(`${base}/${noteId}`).set("Authorization", teammateAuth)).status).toBe(404);
+    expect((await request(app).patch(`${base}/${noteId}`).set("Authorization", adminAuth).send({ body: "Admin edit" })).status).toBe(200);
+    const adminNote = await request(app).post(base).set("Authorization", memberAuth).send({ body: "Remove me" });
+    expect((await request(app).delete(`${base}/${adminNote.body.data.id}`).set("Authorization", adminAuth)).status).toBe(200);
     const markdown = "    preserved code\n";
     expect((await request(app).patch(`${base}/${noteId}`).set("Authorization", memberAuth).send({ body: markdown })).status).toBe(200);
     expect((await request(app).get(base).set("Authorization", memberAuth)).body.data[0].body).toBe(markdown);

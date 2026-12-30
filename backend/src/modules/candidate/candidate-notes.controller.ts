@@ -41,7 +41,7 @@ export async function updateNote(req: Request, res: Response) {
   const parsed = bodySchema.safeParse(req.body);
   if (noteId === null || noteId > 2147483647 || !parsed.success) { res.status(400).json({ error: "Invalid note or content" }); return; }
   try {
-    const updated = await db.update(candidateNotes).set({ body: parsed.data.body, updatedAt: sql`now()` }).where(and(eq(candidateNotes.id, noteId), eq(candidateNotes.candidateId, Number(req.params.id)))).returning({ id: candidateNotes.id });
+    const updated = await db.update(candidateNotes).set({ body: parsed.data.body, updatedAt: sql`now()` }).where(and(eq(candidateNotes.id, noteId), eq(candidateNotes.candidateId, Number(req.params.id)), req.user.role === "super_admin" ? undefined : eq(candidateNotes.authorId, req.user.id))).returning({ id: candidateNotes.id });
     if (!updated.length) { res.status(404).json({ error: "Note not found" }); return; }
     res.json({ data: updated[0] });
   } catch (error) { logger.error(`Failed to update candidate note: ${getErrorMessage(error)}`); res.status(500).json({ error: "Failed to update note" }); }
@@ -51,7 +51,7 @@ export async function deleteNote(req: Request, res: Response) {
   const noteId = parseRoomId(req.params.noteId);
   if (noteId === null || noteId > 2147483647) { res.status(400).json({ error: "Invalid note id" }); return; }
   try {
-    const deleted = await db.delete(candidateNotes).where(and(eq(candidateNotes.id, noteId), eq(candidateNotes.candidateId, Number(req.params.id)))).returning({ id: candidateNotes.id });
+    const deleted = await db.delete(candidateNotes).where(and(eq(candidateNotes.id, noteId), eq(candidateNotes.candidateId, Number(req.params.id)), req.user.role === "super_admin" ? undefined : eq(candidateNotes.authorId, req.user.id))).returning({ id: candidateNotes.id });
     if (!deleted.length) { res.status(404).json({ error: "Note not found" }); return; }
     res.json({ data: deleted[0] });
   } catch (error) { logger.error(`Failed to delete candidate note: ${getErrorMessage(error)}`); res.status(500).json({ error: "Failed to delete note" }); }

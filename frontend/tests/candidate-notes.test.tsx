@@ -3,20 +3,41 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-const state = vi.hoisted(() => ({ pending: false }));
+const state = vi.hoisted(() => ({ pending: false, userId: 7, admin: false }));
+vi.mock("@/hooks/queries/use-user", () => ({ useCurrentUser: () => ({ data: { data: { id: state.userId } } }) }));
+vi.mock("@/hooks/use-role", () => ({ useRole: () => ({ isSuperAdmin: state.admin }) }));
 const save = vi.fn();
 const remove = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/queries/use-candidate-notes", () => ({
-  useCandidateNotes: () => ({ data: { data: [{ id: 1, candidateId: 2, authorName: "Ada", stageName: "Screening", body: "**Strong** experience", createdAt: "2026-01-01T12:00:00Z", updatedAt: "2026-01-01T12:00:00Z" }] }, isLoading: false, isError: false }),
+  useCandidateNotes: () => ({ data: { data: [{ id: 1, candidateId: 2, authorId: 7, authorName: "Ada", stageName: "Screening", body: "**Strong** experience", createdAt: "2026-01-01T12:00:00Z", updatedAt: "2026-01-01T12:00:00Z" }] }, isLoading: false, isError: false }),
   useSaveCandidateNote: () => ({ mutate: save, isPending: state.pending }),
   useDeleteCandidateNote: () => ({ mutate: remove, isPending: false }),
 }));
 import { NotesSection } from "@/app/(dashboard)/candidates/[id]/_components/sections/notes-section";
 
-beforeEach(() => { vi.clearAllMocks(); state.pending = false; });
-afterEach(cleanup);
+beforeEach(() => { vi.clearAllMocks(); state.pending = false; state.userId = 7; state.admin = false; vi.spyOn(window, "confirm").mockReturnValue(true); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe("candidate notes", () => {
+  it("hides actions from other users and allows super admins", () => {
+    state.userId = 8;
+    const view = render(<NotesSection candidateId={2} />);
+    expect(screen.queryByRole("button", { name: "Edit note" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Ada/ }));
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    view.unmount(); state.admin = true;
+    render(<NotesSection candidateId={2} />);
+    expect(screen.getByRole("button", { name: "Edit note" })).toBeTruthy();
+  });
+  it("keeps a draft when discard is declined", () => {
+    vi.mocked(window.confirm).mockReturnValue(false);
+    render(<NotesSection candidateId={2} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect((screen.getByLabelText("Note") as HTMLTextAreaElement).value).toBe("Draft");
+    expect(window.confirm).toHaveBeenCalled();
+  });
   it("shows the author and preview, then renders Markdown in the popup", () => {
     render(<NotesSection candidateId={2} />);
     expect(screen.getByText(/Ada/)).toBeTruthy();

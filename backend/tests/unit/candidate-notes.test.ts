@@ -40,9 +40,16 @@ describe("candidate notes", () => {
     expect(query.params).toEqual([5]);
     expect(res.status).toHaveBeenCalledWith(201);
   });
-  it.each([updateNote, deleteNote])("scopes note mutations to both candidate and note", async (handler) => {
+  it.each([updateNote, deleteNote])("scopes note mutations to candidate, note and author", async (handler) => {
     const res = response();
     await handler(request({ body: "Updated" }), asResponse(res));
+    const query = new PgDialect().sqlToQuery(mocks.where.mock.calls[0]![0]);
+    expect(query.params).toEqual([42, 5, 7]);
+  });
+  it.each([updateNote, deleteNote])("allows a super admin to modify any author’s note", async (handler) => {
+    const req = request({ body: "Updated" });
+    req.user.role = "super_admin";
+    await handler(req, asResponse(response()));
     const query = new PgDialect().sqlToQuery(mocks.where.mock.calls[0]![0]);
     expect(query.params).toEqual([42, 5]);
   });
